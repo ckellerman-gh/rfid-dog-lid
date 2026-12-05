@@ -12,6 +12,7 @@ so ERC, DRC, and JLCPCB Gerber exports stay 100% schema-accurate.
 """
 
 import json
+import math
 import os
 import re
 import uuid
@@ -150,15 +151,24 @@ def write_project():
 
 
 # Schematic helper builders
-def sch_label(name: str, x: float, y: float, angle: float = 0) -> str:
+def sch_pin_xy(sx: float, sy: float, px: float, py: float, angle: float):
+    rad = math.radians(angle)
+    rx = px * math.cos(rad) - py * math.sin(rad)
+    ry = px * math.sin(rad) + py * math.cos(rad)
+    return round(sx + rx, 2), round(sy - ry, 2)
+
+
+def sch_label(name: str, x: float, y: float, angle: float = 0, justify: str = "left bottom") -> str:
     return (
         f'\t(label "{name}" (at {x:.2f} {y:.2f} {angle})\n'
-        f'\t\t(effects (font (size 1.27 1.27)) (justify left bottom))\n'
+        f'\t\t(effects (font (size 1.27 1.27)) (justify {justify}))\n'
         f'\t\t(uuid "{uid(f"lbl_{name}_{x}_{y}")}")\n\t)\n'
     )
 
 
 def sch_wire(x1: float, y1: float, x2: float, y2: float) -> str:
+    if abs(x1 - x2) < 1e-3 and abs(y1 - y2) < 1e-3:
+        return ""
     return (
         f'\t(wire (pts (xy {x1:.2f} {y1:.2f}) (xy {x2:.2f} {y2:.2f}))\n'
         f'\t\t(stroke (width 0) (type default))\n'
@@ -166,23 +176,60 @@ def sch_wire(x1: float, y1: float, x2: float, y2: float) -> str:
     )
 
 
+def sch_junc(x: float, y: float) -> str:
+    return (
+        f'\t(junction (at {x:.2f} {y:.2f}) (diameter 0) (color 0 0 0 0)\n'
+        f'\t\t(uuid "{uid(f"junc_{x}_{y}")}")\n\t)\n'
+    )
+
+
 def sch_nc(x: float, y: float) -> str:
     return f'\t(no_connect (at {x:.2f} {y:.2f}) (uuid "{uid(f"nc_{x}_{y}")}"))\n'
 
 
+def sch_box(x1: float, y1: float, x2: float, y2: float, r: int, g: int, b: int, title: str) -> str:
+    return (
+        f'\t(rectangle (start {x1:.2f} {y1:.2f}) (end {x2:.2f} {y2:.2f})\n'
+        f'\t\t(stroke (width 0.35) (type dash) (color {r} {g} {b} 1))\n'
+        f'\t\t(fill (type color) (color {r} {g} {b} 0.04))\n'
+        f'\t\t(uuid "{uid(f"box_{title}_{x1}_{y1}")}")\n\t)\n'
+        f'\t(text "{title}" (exclude_from_sim no) (at {x1 + 3.0:.2f} {y1 + 4.5:.2f} 0)\n'
+        f'\t\t(effects (font (size 1.8 1.8) (bold yes) (color {r} {g} {b} 1)) (justify left))\n'
+        f'\t\t(uuid "{uid(f"boxtitle_{title}_{x1}_{y1}")}")\n\t)\n'
+    )
+
+
+def sch_note(text: str, x: float, y: float, size: float = 1.25, bold: bool = False,
+             color=(60, 60, 60), justify: str = "left") -> str:
+    bflag = " (bold yes)" if bold else ""
+    cr, cg, cb = color
+    return (
+        f'\t(text "{text}" (exclude_from_sim no) (at {x:.2f} {y:.2f} 0)\n'
+        f'\t\t(effects (font (size {size:.2f} {size:.2f}){bflag} (color {cr} {cg} {cb} 1)) (justify {justify}))\n'
+        f'\t\t(uuid "{uid(f"note_{x}_{y}_{text[:16]}")}")\n\t)\n'
+    )
+
+
 def sch_sym(lib_id: str, ref: str, val: str, fp: str, x: float, y: float,
-            angle: float = 0, pins=None, in_bom="yes", on_board="yes") -> str:
+            angle: float = 0, pins=None, in_bom="yes", on_board="yes",
+            ref_off=(0.0, -4.5), val_off=(0.0, 4.5)) -> str:
     pin_lines = ""
     for p in (pins or []):
         pin_lines += f'\t\t(pin "{p}" (uuid "{uid(f"pin_{ref}_{p}")}"))\n'
+    hide_ref = " (hide yes)" if ref.startswith("#") else ""
+    hide_val = " (hide yes)" if val == "PWR_FLAG" else ""
     return (
         f'\t(symbol (lib_id "{lib_id}") (at {x:.2f} {y:.2f} {angle}) (unit 1)\n'
         f'\t\t(exclude_from_sim no) (in_bom {in_bom}) (on_board {on_board}) (dnp no)\n'
         f'\t\t(uuid "{uid(f"sym_{ref}_{x}_{y}")}")\n'
-        f'\t\t(property "Reference" "{ref}" (at {x:.2f} {y-4:.2f} 0) (effects (font (size 1.27 1.27))))\n'
-        f'\t\t(property "Value" "{val}" (at {x:.2f} {y+4:.2f} 0) (effects (font (size 1.27 1.27))))\n'
-        f'\t\t(property "Footprint" "{fp}" (at {x:.2f} {y:.2f} 0) (effects (font (size 1.27 1.27)) (hide yes)))\n'
-        f'\t\t(property "Datasheet" "~" (at {x:.2f} {y:.2f} 0) (effects (font (size 1.27 1.27)) (hide yes)))\n'
+        f'\t\t(property "Reference" "{ref}" (at {x + ref_off[0]:.2f} {y + ref_off[1]:.2f} 0) '
+        f'(effects (font (size 1.27 1.27)){hide_ref}))\n'
+        f'\t\t(property "Value" "{val}" (at {x + val_off[0]:.2f} {y + val_off[1]:.2f} 0) '
+        f'(effects (font (size 1.27 1.27)){hide_val}))\n'
+        f'\t\t(property "Footprint" "{fp}" (at {x:.2f} {y:.2f} 0) '
+        f'(effects (font (size 1.27 1.27)) (hide yes)))\n'
+        f'\t\t(property "Datasheet" "~" (at {x:.2f} {y:.2f} 0) '
+        f'(effects (font (size 1.27 1.27)) (hide yes)))\n'
         f'{pin_lines}'
         f'\t\t(instances (project "rfid_dog_lid" (path "/{uid("root_sheet")}" (reference "{ref}") (unit 1))))\n'
         f'\t)\n'
@@ -190,7 +237,7 @@ def sch_sym(lib_id: str, ref: str, val: str, fp: str, x: float, y: float,
 
 
 def write_schematic():
-    # Embed official base KiCad symbols (avoiding "(extends ...)" so embedded defs are self-contained)
+    # Embed official base KiCad symbols (self-contained, no "(extends ...)")
     lib_syms = "\n".join([
         load_symbol("MCU_Module.kicad_sym", "Arduino_Nano_v2.x", "MCU_Module"),
         load_symbol("Regulator_Linear.kicad_sym", "LM1084-3.3", "Regulator_Linear"),
@@ -211,18 +258,211 @@ def write_schematic():
     ])
 
     body = []
-    # Title text
-    body.append('\t(text "134.2 kHz RFID Dog Food Lid Carrier PCB\\nPower Modes via J_PWR: [1-2]=5V Direct | [2-3]=9V via LM1084IT-5.0" '
-                '(exclude_from_sim no) (at 25.4 22.86 0) (effects (font (size 2.0 2.0) (bold yes)) (justify left))\n'
-                f'\t\t(uuid "{uid("title_txt")}"))\n')
 
-    # U1: Arduino Nano placed at (152.4, 88.9). Note KiCad sch Y is down-positive, symbol pin Y is up-positive!
-    # In schematic coordinates: sch_x = sym_x + pin_x, sch_y = sym_y - pin_y
-    ux, uy = 152.4, 88.9
+    # Top Sheet Header
+    body.append(sch_note("134.2 kHz RFID DOG FOOD LID — CARRIER PCB CIRCUIT DIAGRAM",
+                         20.32, 19.05, size=2.6, bold=True, color=(20, 30, 60)))
+    body.append(sch_note("85 x 60 mm 2-Layer Through-Hole Carrier  |  Dual-Mode 5V/9V Power  |  Zero-Interrupt Timer1 Servo PWM",
+                         20.32, 24.13, size=1.45, color=(80, 90, 110)))
+
+    # Functional Zone Boxes
+    body.append(sch_box(20.32, 30.48, 162.56, 127.00, 59, 91, 219,
+                        "1. POWER INPUT, PROTECTION & DUAL-MODE 5V SUPPLY"))
+    body.append(sch_box(20.32, 134.62, 162.56, 246.38, 12, 133, 153,
+                        "2. 134.2 kHz RFID INTERFACE & LC PI-FILTER (WL-134)"))
+    body.append(sch_box(170.18, 30.48, 261.62, 236.22, 52, 58, 64,
+                        "3. ARDUINO NANO V3 (5V)"))
+    body.append(sch_box(269.24, 30.48, 401.32, 132.08, 217, 72, 15,
+                        "4. HIGH-CURRENT SERVO RAIL (DS3218 / MG996R)"))
+    body.append(sch_box(269.24, 139.70, 401.32, 236.22, 43, 138, 62,
+                        "5. USER CONTROLS, STATUS LED & IR ANTI-PINCH"))
+    body.append(sch_box(20.32, 251.46, 162.56, 281.94, 100, 108, 118,
+                        "6. PCB MOUNTING HOLES (77 x 52 mm M3 PITCH)"))
+
+    # Helper to place a Conn_01x0N and return dict {pin_num: (wx, wy)}
+    def place_conn(ref, val, fp, n, cx, cy, ref_off=(0.0, -7.5), val_off=(0.0, 7.5)):
+        body.append(sch_sym(f"Connector_Generic:Conn_01x0{n}", ref, val, fp, cx, cy, 0,
+                            [str(i) for i in range(1, n + 1)], ref_off=ref_off, val_off=val_off))
+        sym_txt = load_symbol("Connector_Generic.kicad_sym", f"Conn_01x0{n}", "CG")
+        pts = {}
+        for pm in re.finditer(r'\(pin\s+\S+\s+\S+\s+\(at\s+([^\)]+)\).*?\(number\s+"(\d+)"', sym_txt, re.S):
+            px, py, _ = [float(v) for v in pm.group(1).split()]
+            pts[int(pm.group(2))] = (round(cx + px, 2), round(cy - py, 2))
+        return pts
+
+    # =========================================================================
+    # BLOCK 1: POWER INPUT, REVERSE PROTECTION & DUAL-MODE 5V SUPPLY
+    # =========================================================================
+    jx, jy = 35.56, 55.88
+    body.append(sch_sym("Connector:Barrel_Jack_Switch", "J_PWR_IN", "5.5x2.1mm DC",
+                        "Connector_BarrelJack:BarrelJack_CUI_PJ-102AH_Horizontal",
+                        jx, jy, 0, ["1", "2", "3"], ref_off=(0.0, -7.0), val_off=(0.0, 7.0)))
+    jp1 = (jx + 7.62, jy - 2.54)   # 43.18, 53.34 (+VIN_RAW)
+    jp2 = (jx + 7.62, jy + 2.54)   # 43.18, 58.42 (GND)
+    jp3 = (jx + 7.62, jy)          # 43.18, 55.88 (Switch NC)
+    body.append(sch_nc(*jp3))
+
+    # Ground + PWR_FLAG on barrel jack sleeve
+    body.append(sch_wire(*jp2, jp2[0] + 5.08, jp2[1]))
+    body.append(sch_wire(jp2[0] + 5.08, jp2[1], jp2[0] + 5.08, 66.04))
+    body.append(sch_sym("power:GND", "#PWR_JACK_GND", "GND", "", jp2[0] + 5.08, 66.04, 0, ["1"], "no", "no"))
+    body.append(sch_sym("power:PWR_FLAG", "#FLG_GND", "PWR_FLAG", "", jp2[0] + 5.08, 66.04, 0, ["1"], "no", "no"))
+
+    # D1 (1N5822 Schottky, angle=180 -> A is left at -3.81, K is right at +3.81)
+    d1x, d1y = 66.04, 53.34
+    body.append(sch_sym("Device:D_Schottky", "D1", "1N5822",
+                        "Diode_THT:D_DO-201AD_P12.70mm_Horizontal",
+                        d1x, d1y, 180, ["1", "2"], ref_off=(0.0, -4.5), val_off=(0.0, 4.5)))
+    body.append(sch_wire(*jp1, d1x - 3.81, d1y))
+    body.append(sch_label("VIN_RAW", 50.80, d1y))
+
+    # VIN_PROT bus from D1.K (69.85, 53.34) -> junction (81.28, 53.34) -> U2.VI (96.52, 53.34)
+    u2x, u2y = 104.14, 53.34
+    body.append(sch_sym("Regulator_Linear:LM1084-3.3", "U2", "LM1084IT-5.0",
+                        "Package_TO_SOT_THT:TO-220-3_Vertical",
+                        u2x, u2y, 0, ["1", "2", "3"], ref_off=(0.0, -6.5), val_off=(0.0, -4.0)))
+    body.append(sch_wire(d1x + 3.81, d1y, u2x - 7.62, u2y))
+    body.append(sch_junc(81.28, d1y))
+    body.append(sch_wire(81.28, d1y, 81.28, 43.18))
+    body.append(sch_label("VIN_PROT", 81.28, 43.18))
+    body.append(sch_sym("power:PWR_FLAG", "#FLG_VIN", "PWR_FLAG", "", 81.28, 43.18, 0, ["1"], "no", "no"))
+
+    # C5 (10uF 25V) on VIN_PROT
+    c5x, c5y = 81.28, 68.58
+    body.append(sch_sym("Device:C_Polarized", "C5", "10uF 25V",
+                        "Capacitor_THT:CP_Radial_D6.3mm_P2.50mm",
+                        c5x, c5y, 0, ["1", "2"], ref_off=(-5.0, -1.5), val_off=(-5.0, 2.0)))
+    body.append(sch_wire(81.28, d1y, c5x, c5y - 3.81))
+    body.append(sch_wire(c5x, c5y + 3.81, c5x, 78.74))
+    body.append(sch_sym("power:GND", "#PWR_C5", "GND", "", c5x, 78.74, 0, ["1"], "no", "no"))
+
+    # U2 GND pin -> GND
+    body.append(sch_wire(u2x, u2y + 7.62, u2x, 68.58))
+    body.append(sch_sym("power:GND", "#PWR_U2", "GND", "", u2x, 68.58, 0, ["1"], "no", "no"))
+
+    # U2 VO (111.76, 53.34) -> junction (121.92, 53.34) -> C6 (22uF) + J_PWR pin 3
+    body.append(sch_wire(u2x + 7.62, u2y, 121.92, u2y))
+    body.append(sch_junc(121.92, u2y))
+    c6x, c6y = 121.92, 68.58
+    body.append(sch_sym("Device:C_Polarized", "C6", "22uF 16V",
+                        "Capacitor_THT:CP_Radial_D6.3mm_P2.50mm",
+                        c6x, c6y, 0, ["1", "2"], ref_off=(-5.0, -1.5), val_off=(-5.0, 2.0)))
+    body.append(sch_wire(121.92, u2y, c6x, c6y - 3.81))
+    body.append(sch_wire(c6x, c6y + 3.81, c6x, 78.74))
+    body.append(sch_sym("power:GND", "#PWR_C6", "GND", "", c6x, 78.74, 0, ["1"], "no", "no"))
+
+    # J_PWR (PWR_MODE 1x03) on right of Block 1
+    jpwr = place_conn("J_PWR", "PWR_MODE", "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
+                      3, 149.86, 58.42, ref_off=(0.0, -7.5), val_off=(0.0, 7.5))
+    # Pin 1 -> VIN_PROT (via top wire to 81.28, 43.18)
+    body.append(sch_wire(*jpwr[1], 132.08, jpwr[1][1]))
+    body.append(sch_wire(132.08, jpwr[1][1], 132.08, 43.18))
+    body.append(sch_wire(132.08, 43.18, 81.28, 43.18))
+    body.append(sch_junc(81.28, 43.18))
+    # Pin 2 -> +5V rail label
+    body.append(sch_wire(*jpwr[2], jpwr[2][0] - 5.08, jpwr[2][1]))
+    body.append(sch_label("+5V", jpwr[2][0] - 5.08, jpwr[2][1], justify="right bottom"))
+    # Pin 3 -> VREG_5V wired from U2 VO junction (121.92, 53.34)
+    body.append(sch_wire(*jpwr[3], 134.62, jpwr[3][1]))
+    body.append(sch_wire(134.62, jpwr[3][1], 134.62, 53.34))
+    body.append(sch_wire(134.62, 53.34, 121.92, 53.34))
+    body.append(sch_label("VREG_5V", 125.00, 53.34))
+
+    body.append(sch_note("J_PWR [1-2] = Mode A (5V-DIRECT): 5V 3A adapter, leave U2/C5/C6 unpopulated",
+                         24.13, 91.44, size=1.3))
+    body.append(sch_note("J_PWR [2-3] = Mode B (9V-REG): clean 9V 2-3A adapter + LM1084IT-5.0 + heatsink",
+                         24.13, 97.79, size=1.3))
+    body.append(sch_note("  -> Linear 5V (zero switching noise) + 9V VIN_PROT gives max WL-134 read range",
+                         24.13, 104.14, size=1.3))
+    body.append(sch_note("D1 (1N5822): 3A Schottky reverse-polarity protection",
+                         24.13, 113.03, size=1.3))
+
+    # =========================================================================
+    # BLOCK 2: 134.2 kHz RFID INTERFACE & LC PI-FILTER
+    # =========================================================================
+    l1x, l1y = 48.26, 152.40
+    body.append(sch_sym("Device:L", "L1", "100uH",
+                        "Inductor_THT:L_Radial_D10.0mm_P5.00mm_Fastron_07M",
+                        l1x, l1y, 90, ["1", "2"], ref_off=(0.0, -4.5), val_off=(0.0, 4.5)))
+    l1_p1 = sch_pin_xy(l1x, l1y, 0, 3.81, 90)   # (44.45, 152.40)
+    l1_p2 = sch_pin_xy(l1x, l1y, 0, -3.81, 90)  # (52.07, 152.40)
+    body.append(sch_wire(33.02, 152.40, *l1_p1))
+    body.append(sch_label("VIN_PROT", 33.02, 152.40))
+
+    # V_RFID bus from L1.2 (52.07, 152.40) -> C1, C2 -> J_RFID.1
+    jrfid = place_conn("J_RFID", "WL-134_RFID", "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical",
+                       4, 142.24, 177.80, ref_off=(0.0, -9.5), val_off=(0.0, 9.5))
+    body.append(sch_wire(*l1_p2, 124.46, 152.40))
+    body.append(sch_wire(124.46, 152.40, 124.46, jrfid[1][1]))
+    body.append(sch_wire(124.46, jrfid[1][1], *jrfid[1]))
+    body.append(sch_label("V_RFID", 88.90, 152.40))
+
+    c1x, c1y = 63.50, 167.64
+    body.append(sch_sym("Device:C_Polarized", "C1", "470uF 16V",
+                        "Capacitor_THT:CP_Radial_D10.0mm_P5.00mm",
+                        c1x, c1y, 0, ["1", "2"], ref_off=(-7.5, -1.5), val_off=(-7.5, 2.0)))
+    body.append(sch_junc(c1x, 152.40))
+    body.append(sch_wire(c1x, 152.40, c1x, c1y - 3.81))
+    body.append(sch_wire(c1x, c1y + 3.81, c1x, 177.80))
+    body.append(sch_sym("power:GND", "#PWR_C1", "GND", "", c1x, 177.80, 0, ["1"], "no", "no"))
+
+    c2x, c2y = 78.74, 167.64
+    body.append(sch_sym("Device:C", "C2", "100nF",
+                        "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm",
+                        c2x, c2y, 0, ["1", "2"], ref_off=(5.0, -1.5), val_off=(5.0, 2.0)))
+    body.append(sch_junc(c2x, 152.40))
+    body.append(sch_wire(c2x, 152.40, c2x, c2y - 3.81))
+    body.append(sch_wire(c2x, c2y + 3.81, c2x, 177.80))
+    body.append(sch_sym("power:GND", "#PWR_C2", "GND", "", c2x, 177.80, 0, ["1"], "no", "no"))
+
+    # J_RFID pin 2 (RST) -> D5 + R2 (10k pull-up to +5V)
+    r2x, r2y = 104.14, 167.64
+    body.append(sch_sym("Device:R", "R2", "10k",
+                        "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal",
+                        r2x, r2y, 0, ["1", "2"], ref_off=(-4.0, -1.5), val_off=(-4.0, 2.0)))
+    body.append(sch_wire(r2x, r2y - 3.81, r2x, 158.75))
+    body.append(sch_label("+5V", r2x, 158.75))
+    body.append(sch_wire(*jrfid[2], 93.98, jrfid[2][1]))
+    body.append(sch_label("D5", 93.98, jrfid[2][1]))
+    body.append(sch_junc(r2x, jrfid[2][1]))
+    body.append(sch_wire(r2x, r2y + 3.81, r2x, jrfid[2][1]))
+
+    # J_RFID pin 3 (TX) -> R1 (1k) -> D4
+    r1x, r1y = 109.22, 187.96
+    body.append(sch_sym("Device:R", "R1", "1k",
+                        "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal",
+                        r1x, r1y, 90, ["1", "2"], ref_off=(0.0, -4.0), val_off=(0.0, 4.0)))
+    r1_p1 = sch_pin_xy(r1x, r1y, 0, 3.81, 90)
+    r1_p2 = sch_pin_xy(r1x, r1y, 0, -3.81, 90)
+    body.append(sch_wire(*jrfid[3], 124.46, jrfid[3][1]))
+    body.append(sch_wire(124.46, jrfid[3][1], 124.46, r1y))
+    body.append(sch_wire(124.46, r1y, *r1_p2))
+    body.append(sch_label("RFID_TX", 115.57, r1y))
+    body.append(sch_wire(*r1_p1, 93.98, r1y))
+    body.append(sch_label("D4", 93.98, r1y))
+
+    # J_RFID pin 4 -> GND
+    body.append(sch_wire(*jrfid[4], 129.54, jrfid[4][1]))
+    body.append(sch_wire(129.54, jrfid[4][1], 129.54, 198.12))
+    body.append(sch_sym("power:GND", "#PWR_JRFID", "GND", "", 129.54, 198.12, 0, ["1"], "no", "no"))
+
+    body.append(sch_note("J_RFID pins: 1=+V_RFID | 2=RST (active LOW) | 3=TX (9600 8N2) | 4=GND",
+                         24.13, 208.28, size=1.3))
+    body.append(sch_note("LC Pi-Filter (L1+C1+C2): isolates WL-134 analog front-end from servo EMI",
+                         24.13, 214.63, size=1.3))
+    body.append(sch_note("R1 (1k): protects D4 RX  |  R2 (10k): keeps RST pulled HIGH when floating",
+                         24.13, 220.98, size=1.3))
+    body.append(sch_note("External ~580 uH loop antenna arch connects directly to L1/L2 on WL-134 PCB",
+                         24.13, 227.33, size=1.3))
+
+    # =========================================================================
+    # BLOCK 3: ARDUINO NANO V3 (5V)
+    # =========================================================================
+    ux, uy = 223.52, 127.00
     body.append(sch_sym("MCU_Module:Arduino_Nano_v2.x", "U1", "Arduino_Nano_v3.x",
-                        "Module:Arduino_Nano", ux, uy, 0, [str(i) for i in range(1, 31)]))
+                        "Module:Arduino_Nano", ux, uy, 0, [str(i) for i in range(1, 31)],
+                        ref_off=(-10.0, -28.0), val_off=(0.0, 34.0)))
 
-    # Exact U1 pin world coords (pin_x, pin_y from Arduino_Nano_v2.x)
     nano_pins = {
         1: (-12.7, 12.7), 2: (-12.7, 15.24), 3: (12.7, 12.7), 4: (0, -25.4),
         5: (-12.7, 10.16), 6: (-12.7, 7.62), 7: (-12.7, 5.08), 8: (-12.7, 2.54),
@@ -237,128 +477,178 @@ def write_schematic():
         4: "GND", 29: "GND", 27: "+5V",
         5: "D2", 7: "D4", 8: "D5", 9: "D6", 10: "D7", 12: "D9",
     }
+    nano_roles = {
+        5: "Btn (Learn/Open)",
+        7: "WL-134 RX",
+        8: "WL-134 RST",
+        9: "Status LED",
+        10: "Opt. IR Safety",
+        12: "Timer1 Servo PWM",
+    }
+    # Join U1 GND pins (4 & 29) cleanly to one shared GND symbol
+    g4x, g4y = round(ux + 0.0, 2), round(uy + 25.4, 2)
+    g29x, g29y = round(ux + 2.54, 2), round(uy + 25.4, 2)
+    body.append(sch_wire(g4x, g4y, g4x, g4y + 5.08))
+    body.append(sch_wire(g4x, g4y + 5.08, g29x, g29y + 5.08))
+    body.append(sch_wire(g29x, g29y, g29x, g29y + 5.08))
+    body.append(sch_junc(g29x, g29y + 5.08))
+    body.append(sch_wire(g29x, g29y + 5.08, g29x, g29y + 8.89))
+    body.append(sch_sym("power:GND", "#PWR_U1_GND", "GND", "", g29x, g29y + 8.89, 0, ["1"], "no", "no"))
+
     for pnum, (px, py) in nano_pins.items():
-        wx, wy = ux + px, uy - py
+        wx, wy = round(ux + px, 2), round(uy - py, 2)
+        if pnum in (4, 29):
+            continue
         if pnum in nano_nets:
-            if nano_nets[pnum] == "GND":
-                body.append(sch_wire(wx, wy, wx, wy + 5.08))
-                body.append(sch_sym("power:GND", f"#PWR_U1_{pnum}", "GND", "", wx, wy + 5.08, 0, ["1"], "no", "no"))
+            net = nano_nets[pnum]
+            if net == "+5V":
+                body.append(sch_wire(wx, wy, wx, wy - 7.62))
+                body.append(sch_label("+5V", wx, wy - 7.62))
             else:
-                body.append(sch_label(nano_nets[pnum], wx, wy))
+                body.append(sch_wire(wx, wy, wx - 12.70, wy))
+                body.append(sch_label(net, wx - 12.70, wy))
+                if pnum in nano_roles:
+                    body.append(sch_note(nano_roles[pnum], wx - 15.50, wy + 0.4, size=1.15,
+                                         color=(80, 90, 110), justify="right"))
         else:
             body.append(sch_nc(wx, wy))
 
-    # Helper to drop a vertical pin header with net labels on each pin
-    # Conn_01x0N pins: at x = -5.08, y = pin_y (1->top, N->bottom), pin length goes right.
-    def add_conn(ref, val, fp, n, cx, cy, net_list):
-        body.append(sch_sym(f"Connector_Generic:Conn_01x0{n}", ref, val, fp, cx, cy, 0,
-                            [str(i) for i in range(1, n + 1)]))
-        # Conn_01x02: y=(0, -2.54)? Let's check: KiCad Conn_01x0N puts pins spaced 2.54 mm at x=-5.08!
-        # Even safer: query exact pin positions from Conn_01x0N!
-        sym_txt = load_symbol("Connector_Generic.kicad_sym", f"Conn_01x0{n}", "CG")
-        for pm in re.finditer(r'\(pin\s+\S+\s+\S+\s+\(at\s+([^\)]+)\).*?\(number\s+"(\d+)"', sym_txt, re.S):
-            px, py, _ = [float(v) for v in pm.group(1).split()]
-            pnum = int(pm.group(2))
-            wx, wy = cx + px, cy - py
-            net = net_list[pnum - 1]
-            if net == "GND":
-                body.append(sch_wire(wx, wy, wx - 2.54, wy))
-                body.append(sch_sym("power:GND", f"#PWR_{ref}_{pnum}", "GND", "", wx - 2.54, wy, 0, ["1"], "no", "no"))
-            elif net == "NC":
-                body.append(sch_nc(wx, wy))
-            else:
-                body.append(sch_wire(wx, wy, wx - 5.08, wy))
-                body.append(sch_label(net, wx - 5.08, wy))
+    body.append(sch_note("USB Serial: 115200 baud CLI", 174.0, 185.0, size=1.3))
+    body.append(sch_note("('status', 'list', 'cal closed', 'cal open')", 174.0, 191.0, size=1.2))
+    body.append(sch_note("EEPROM: 4 tags + CRC-8", 174.0, 198.0, size=1.3))
 
-    # Connectors
-    add_conn("J_RFID", "WL-134_RFID", "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical",
-             4, 45.72, 55.88, ["V_RFID", "D5", "RFID_TX", "GND"])
-    add_conn("J_SERVO", "SERVO_PWM", "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
-             3, 223.52, 91.44, ["GND", "+5V", "SERVO_PWM"])
-    add_conn("J_IR", "IR_BREAKBEAM", "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
-             3, 45.72, 134.62, ["+5V", "GND", "D7"])
-    add_conn("J_PWR", "PWR_MODE", "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
-             3, 223.52, 55.88, ["VIN_PROT", "+5V", "VREG_5V"])
-    add_conn("J_BTN", "EXT_BTN", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
-             2, 45.72, 96.52, ["D2", "GND"])
-    add_conn("J_LED", "EXT_LED", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
-             2, 45.72, 114.30, ["LED_A", "GND"])
+    # =========================================================================
+    # BLOCK 4: HIGH-CURRENT SERVO RAIL
+    # =========================================================================
+    jservo = place_conn("J_SERVO", "SERVO_PWM", "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
+                        3, 368.30, 66.04, ref_off=(0.0, -7.5), val_off=(0.0, 9.0))
+    # +5V rail across C3 (1000uF) & C4 (100nF) -> J_SERVO pin 2 (+5V)
+    body.append(sch_wire(284.48, 53.34, 342.90, 53.34))
+    body.append(sch_label("+5V", 284.48, 53.34))
+    body.append(sch_wire(342.90, 53.34, 342.90, jservo[2][1]))
+    body.append(sch_wire(342.90, jservo[2][1], *jservo[2]))
 
-    # Barrel jack J_PWR_IN (pins: 1=(7.62, 2.54), 2=(7.62, -2.54), 3=(7.62, 0))
-    jx, jy = 195.58, 38.10
-    body.append(sch_sym("Connector:Barrel_Jack_Switch", "J_PWR_IN", "5.5x2.1mm_DC",
-                        "Connector_BarrelJack:BarrelJack_CUI_PJ-102AH_Horizontal", jx, jy, 0, ["1", "2", "3"]))
-    body.append(sch_wire(jx + 7.62, jy - 2.54, jx + 12.7, jy - 2.54))
-    body.append(sch_label("VIN_RAW", jx + 12.7, jy - 2.54))
-    body.append(sch_wire(jx + 7.62, jy + 2.54, jx + 12.7, jy + 2.54))
-    body.append(sch_sym("power:GND", "#PWR_JACK_GND", "GND", "", jx + 12.7, jy + 2.54, 0, ["1"], "no", "no"))
-    body.append(sch_sym("power:PWR_FLAG", "#FLG_GND", "PWR_FLAG", "", jx + 12.7, jy + 2.54, 0, ["1"], "no", "no"))
-    body.append(sch_nc(jx + 7.62, jy))
+    c3x, c3y = 302.26, 68.58
+    body.append(sch_sym("Device:C_Polarized", "C3", "1000uF 10V",
+                        "Capacitor_THT:CP_Radial_D10.0mm_P5.00mm",
+                        c3x, c3y, 0, ["1", "2"], ref_off=(-8.0, -1.5), val_off=(-8.0, 2.0)))
+    body.append(sch_junc(c3x, 53.34))
+    body.append(sch_wire(c3x, 53.34, c3x, c3y - 3.81))
+    body.append(sch_wire(c3x, c3y + 3.81, c3x, 78.74))
+    body.append(sch_sym("power:GND", "#PWR_C3", "GND", "", c3x, 78.74, 0, ["1"], "no", "no"))
 
-    # D1: 1N5822 Schottky diode (pins: K=1 at (-3.81, 0), A=2 at (3.81, 0)) -> rotate 180 so A is left, K is right
-    dx, dy = 228.6, 35.56
-    body.append(sch_sym("Device:D_Schottky", "D1", "1N5822",
-                        "Diode_THT:D_DO-201AD_P12.70mm_Horizontal", dx, dy, 180, ["1", "2"]))
-    body.append(sch_label("VIN_RAW", dx - 3.81, dy))
-    body.append(sch_label("VIN_PROT", dx + 3.81, dy))
-    body.append(sch_sym("power:PWR_FLAG", "#FLG_VIN", "PWR_FLAG", "", dx + 3.81, dy, 0, ["1"], "no", "no"))
+    c4x, c4y = 325.12, 68.58
+    body.append(sch_sym("Device:C", "C4", "100nF",
+                        "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm",
+                        c4x, c4y, 0, ["1", "2"], ref_off=(5.0, -1.5), val_off=(5.0, 2.0)))
+    body.append(sch_junc(c4x, 53.34))
+    body.append(sch_wire(c4x, 53.34, c4x, c4y - 3.81))
+    body.append(sch_wire(c4x, c4y + 3.81, c4x, 78.74))
+    body.append(sch_sym("power:GND", "#PWR_C4", "GND", "", c4x, 78.74, 0, ["1"], "no", "no"))
 
-    # U2: Optional LM1084IT-5.0 (pins: 1 GND=(0,-7.62), 2 VO=(7.62,0), 3 VI=(-7.62,0))
-    rx, ry = 254.0, 55.88
-    body.append(sch_sym("Regulator_Linear:LM1084-3.3", "U2", "LM1084IT-5.0",
-                        "Package_TO_SOT_THT:TO-220-3_Vertical", rx, ry, 0, ["1", "2", "3"]))
-    body.append(sch_label("VIN_PROT", rx - 7.62, ry))
-    body.append(sch_label("VREG_5V", rx + 7.62, ry))
-    body.append(sch_sym("power:GND", "#PWR_U2", "GND", "", rx, ry + 7.62, 0, ["1"], "no", "no"))
+    # J_SERVO pin 1 -> GND
+    body.append(sch_wire(*jservo[1], 353.06, jservo[1][1]))
+    body.append(sch_wire(353.06, jservo[1][1], 353.06, 48.26))
+    body.append(sch_sym("power:GND", "#PWR_JSERVO", "GND", "", 353.06, 48.26, 0, ["1"], "no", "no"))
 
-    # Helper for 2-pin passives (R, C, L, C_Polarized, LED, SW_Push)
-    def add_2pin(lib_id, ref, val, fp, px, py, net1, net2, pin1_off=(0, -3.81), pin2_off=(0, 3.81)):
-        body.append(sch_sym(lib_id, ref, val, fp, px, py, 0, ["1", "2"]))
-        for net, (ox, oy), idx in [(net1, pin1_off, 1), (net2, pin2_off, 2)]:
-            wx, wy = px + ox, py + oy
-            if net == "GND":
-                body.append(sch_sym("power:GND", f"#PWR_{ref}_{idx}", "GND", "", wx, wy, 0, ["1"], "no", "no"))
-            else:
-                body.append(sch_label(net, wx, wy))
+    # D9 -> R3 (330R) -> SERVO_PWM -> J_SERVO pin 3
+    r3x, r3y = 314.96, 91.44
+    body.append(sch_sym("Device:R", "R3", "330R",
+                        "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal",
+                        r3x, r3y, 90, ["1", "2"], ref_off=(0.0, -4.0), val_off=(0.0, 4.0)))
+    r3_p1 = sch_pin_xy(r3x, r3y, 0, 3.81, 90)
+    r3_p2 = sch_pin_xy(r3x, r3y, 0, -3.81, 90)
+    body.append(sch_wire(284.48, r3y, *r3_p1))
+    body.append(sch_label("D9", 284.48, r3y))
+    body.append(sch_wire(*r3_p2, 347.98, r3y))
+    body.append(sch_wire(347.98, r3y, 347.98, jservo[3][1]))
+    body.append(sch_wire(347.98, jservo[3][1], *jservo[3]))
+    body.append(sch_label("SERVO_PWM", 326.00, r3y))
 
-    # Resistors (Device:R pins: 1=(0, -3.81), 2=(0, 3.81) in sch coords)
-    add_2pin("Device:R", "R1", "1k", "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal",
-             86.36, 55.88, "RFID_TX", "D4")
-    add_2pin("Device:R", "R2", "10k", "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal",
-             101.60, 55.88, "+5V", "D5")
-    add_2pin("Device:R", "R3", "330R", "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal",
-             223.52, 114.30, "D9", "SERVO_PWM")
-    add_2pin("Device:R", "R4", "330R", "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal",
-             86.36, 114.30, "D6", "LED_A")
+    body.append(sch_note("C3 (1000uF) buffers 1.5-2A DS3218/MG996R stalls; prevents Nano brownouts",
+                         273.05, 106.68, size=1.3))
+    body.append(sch_note("D9 Hardware Timer1 PWM (50Hz, 0.5us step): zero jitter during RFID reads",
+                         273.05, 113.03, size=1.3))
+    body.append(sch_note("J_SERVO pinout: 1=GND (Brown) | 2=+5V (Red) | 3=PWM (Orange)",
+                         273.05, 119.38, size=1.3))
 
-    # Inductor L1 (Device:L pins: 1=(0, -3.81), 2=(0, 3.81))
-    add_2pin("Device:L", "L1", "100uH", "Inductor_THT:L_Radial_D10.0mm_P5.00mm_Fastron_07M",
-             86.36, 35.56, "VIN_PROT", "V_RFID")
+    # =========================================================================
+    # BLOCK 5: USER CONTROLS, STATUS LED & IR ANTI-PINCH
+    # =========================================================================
+    # Learn/Open Button: D2 -> SW1 (onboard) + J_BTN (panel) -> GND
+    jbtn = place_conn("J_BTN", "EXT_BTN", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
+                      2, 368.30, 157.48, ref_off=(0.0, -6.5), val_off=(0.0, 6.5))
+    swx, swy = 312.42, 154.94
+    body.append(sch_sym("Switch:SW_Push", "SW1", "Learn_Btn",
+                        "Button_Switch_THT:SW_PUSH_6mm",
+                        swx, swy, 0, ["1", "2"], ref_off=(0.0, -4.5), val_off=(0.0, 4.5)))
+    body.append(sch_wire(284.48, swy, swx - 5.08, swy))
+    body.append(sch_label("D2", 284.48, swy))
+    body.append(sch_junc(297.18, swy))
+    body.append(sch_wire(297.18, swy, 297.18, 147.32))
+    body.append(sch_wire(297.18, 147.32, 353.06, 147.32))
+    body.append(sch_wire(353.06, 147.32, 353.06, jbtn[1][1]))
+    body.append(sch_wire(353.06, jbtn[1][1], *jbtn[1]))
+    body.append(sch_wire(swx + 5.08, swy, swx + 10.16, swy))
+    body.append(sch_wire(swx + 10.16, swy, swx + 10.16, 162.56))
+    body.append(sch_sym("power:GND", "#PWR_SW1", "GND", "", swx + 10.16, 162.56, 0, ["1"], "no", "no"))
+    body.append(sch_wire(*jbtn[2], 353.06, jbtn[2][1]))
+    body.append(sch_wire(353.06, jbtn[2][1], 353.06, 165.10))
+    body.append(sch_sym("power:GND", "#PWR_JBTN", "GND", "", 353.06, 165.10, 0, ["1"], "no", "no"))
 
-    # Polarized & Ceramic Caps (Device:C / C_Polarized pins: 1=(0, -3.81), 2=(0, 3.81))
-    add_2pin("Device:C_Polarized", "C1", "470uF 16V", "Capacitor_THT:CP_Radial_D10.0mm_P5.00mm",
-             101.60, 35.56, "V_RFID", "GND")
-    add_2pin("Device:C", "C2", "100nF", "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm",
-             114.30, 35.56, "V_RFID", "GND")
-    add_2pin("Device:C_Polarized", "C3", "1000uF 10V", "Capacitor_THT:CP_Radial_D10.0mm_P5.00mm",
-             246.38, 91.44, "+5V", "GND")
-    add_2pin("Device:C", "C4", "100nF", "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm",
-             259.08, 91.44, "+5V", "GND")
-    add_2pin("Device:C_Polarized", "C5", "10uF 25V", "Capacitor_THT:CP_Radial_D6.3mm_P2.50mm",
-             241.30, 76.20, "VIN_PROT", "GND")
-    add_2pin("Device:C_Polarized", "C6", "22uF 16V", "Capacitor_THT:CP_Radial_D6.3mm_P2.50mm",
-             266.70, 76.20, "VREG_5V", "GND")
+    # Status LED: D6 -> R4 (330R) -> LED_A -> D2 (onboard) + J_LED (panel) -> GND
+    jled = place_conn("J_LED", "EXT_LED", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
+                      2, 368.30, 182.88, ref_off=(0.0, -6.5), val_off=(0.0, 6.5))
+    r4x, r4y = 297.18, 180.34
+    body.append(sch_sym("Device:R", "R4", "330R",
+                        "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal",
+                        r4x, r4y, 90, ["1", "2"], ref_off=(0.0, -4.0), val_off=(0.0, 4.0)))
+    r4_p1 = sch_pin_xy(r4x, r4y, 0, 3.81, 90)
+    r4_p2 = sch_pin_xy(r4x, r4y, 0, -3.81, 90)
+    body.append(sch_wire(284.48, r4y, *r4_p1))
+    body.append(sch_label("D6", 284.48, r4y))
 
-    # LED D2 (pins: K=1 at (-3.81, 0), A=2 at (3.81, 0)) & SW1 (pins: 1=(-5.08, 0), 2=(5.08, 0))
-    add_2pin("Device:LED", "D2", "Status_LED", "LED_THT:LED_D5.0mm",
-             106.68, 114.30, "GND", "LED_A", (-3.81, 0), (3.81, 0))
-    add_2pin("Switch:SW_Push", "SW1", "Learn_Btn", "Button_Switch_THT:SW_PUSH_6mm",
-             106.68, 96.52, "D2", "GND", (-5.08, 0), (5.08, 0))
+    # D2 LED rotated 180: A(2) on LEFT at -3.81, K(1) on RIGHT at +3.81
+    d2x, d2y = 325.12, 180.34
+    body.append(sch_sym("Device:LED", "D2", "Status_LED", "LED_THT:LED_D5.0mm",
+                        d2x, d2y, 180, ["1", "2"], ref_off=(0.0, -4.5), val_off=(0.0, 4.5)))
+    body.append(sch_wire(*r4_p2, d2x - 3.81, d2y))
+    body.append(sch_label("LED_A", 307.34, d2y))
+    body.append(sch_junc(314.96, d2y))
+    body.append(sch_wire(314.96, d2y, 314.96, 172.72))
+    body.append(sch_wire(314.96, 172.72, 353.06, 172.72))
+    body.append(sch_wire(353.06, 172.72, 353.06, jled[1][1]))
+    body.append(sch_wire(353.06, jled[1][1], *jled[1]))
+    body.append(sch_wire(d2x + 3.81, d2y, d2x + 7.62, d2y))
+    body.append(sch_wire(d2x + 7.62, d2y, d2x + 7.62, 187.96))
+    body.append(sch_sym("power:GND", "#PWR_D2", "GND", "", d2x + 7.62, 187.96, 0, ["1"], "no", "no"))
+    body.append(sch_wire(*jled[2], 353.06, jled[2][1]))
+    body.append(sch_wire(353.06, jled[2][1], 353.06, 190.50))
+    body.append(sch_sym("power:GND", "#PWR_JLED", "GND", "", 353.06, 190.50, 0, ["1"], "no", "no"))
 
-    # 4 x M3 Mounting Holes (mechanical only, no pins)
-    for i, mx in enumerate([25.4, 38.1, 50.8, 63.5], start=1):
-        body.append(sch_sym("Mechanical:MountingHole", f"H{i}", "M3",
-                            "MountingHole:MountingHole_3.2mm_M3", mx, 157.48, 0, []))
+    # Optional IR Break-Beam Sensor header J_IR
+    jir = place_conn("J_IR", "IR_BREAKBEAM", "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
+                     3, 368.30, 207.01, ref_off=(0.0, -7.5), val_off=(0.0, 9.0))
+    body.append(sch_wire(*jir[1], jir[1][0] - 12.70, jir[1][1]))
+    body.append(sch_label("+5V", jir[1][0] - 12.70, jir[1][1]))
+    body.append(sch_wire(*jir[2], 342.90, jir[2][1]))
+    body.append(sch_wire(342.90, jir[2][1], 342.90, 214.63))
+    body.append(sch_sym("power:GND", "#PWR_JIR", "GND", "", 342.90, 214.63, 0, ["1"], "no", "no"))
+    body.append(sch_wire(*jir[3], jir[3][0] - 12.70, jir[3][1]))
+    body.append(sch_label("D7", jir[3][0] - 12.70, jir[3][1]))
+
+    body.append(sch_note("Button: Short=Open/Close | Hold 3s=Learn Tag | Hold 10s=Clear EEPROM",
+                         273.05, 224.79, size=1.25))
+    body.append(sch_note("Optional 5V IR Break-Beam on J_IR (enable ENABLE_IR_SAFETY in config.h)",
+                         273.05, 231.14, size=1.25))
+
+    # =========================================================================
+    # BLOCK 6: M3 MOUNTING HOLES (77 x 52 mm pitch)
+    # =========================================================================
+    for i, mx in enumerate([35.56, 66.04, 96.52, 127.00], start=1):
+        body.append(sch_sym("Mechanical:MountingHole", f"H{i}", "M3_3.2mm",
+                            "MountingHole:MountingHole_3.2mm_M3", mx, 270.00, 0, [],
+                            ref_off=(0.0, -4.5), val_off=(0.0, 5.0)))
 
     sch = (
         f'(kicad_sch\n'
@@ -366,8 +656,14 @@ def write_schematic():
         f'\t(generator "eeschema")\n'
         f'\t(generator_version "10.0")\n'
         f'\t(uuid "{uid("root_sheet")}")\n'
-        f'\t(paper "A4")\n'
-        f'\t(title_block (title "134.2 kHz RFID Dog Food Lid Carrier") (rev "1.0"))\n'
+        f'\t(paper "A3")\n'
+        f'\t(title_block\n'
+        f'\t\t(title "134.2 kHz RFID Dog Food Lid — Carrier PCB")\n'
+        f'\t\t(date "2026-12-04")\n'
+        f'\t\t(rev "1.0")\n'
+        f'\t\t(comment 1 "85 x 60 mm 2-layer THT carrier | Matching Arduino Nano firmware v1.0")\n'
+        f'\t\t(comment 2 "Power Mode Jumper J_PWR: [1-2]=5V Direct | [2-3]=9V via LM1084IT-5.0")\n'
+        f'\t)\n'
         f'\t(lib_symbols\n{lib_syms}\n\t)\n'
         + "".join(body)
         + f'\t(sheet_instances (path "/" (page "1")))\n'
