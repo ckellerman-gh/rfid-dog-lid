@@ -1,5 +1,5 @@
 ** Drc report for rfid_dog_lid.kicad_pcb **
-** Created on 2026-12-04T20:41:24 **
+** Created on 2026-12-04T21:21:52 **
 ** Report includes: Errors **
 
 ** Found 0 DRC violations **
