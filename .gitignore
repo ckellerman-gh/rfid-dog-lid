@@ -1,0 +1,30 @@
+# macOS
+.DS_Store
+._*
+
+# Build & temp directories
+build/
+_deps/
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+*.o
+*.out
+.env
+
+# Arduino build outputs
+*.elf
+*.hex
+*.bin
+*.eep
+*.map
+
+# KiCad caches & backups
+fp-info-cache
+*-backups/
+*.kicad_prl
+*.lck
+*.kicad_pcb-bak
+*.kicad_sch-bak
+_autosave-*
