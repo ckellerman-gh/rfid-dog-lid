@@ -58,9 +58,9 @@ Every `.stl` in `cad/stl/` is pre-oriented and verified `≤ 209.6 × 204.0 × 1
 3. **Electronics Bay & Servo:**
    - Mount the `WL-134` on the far-left standoffs (`M3 × 10`), the carrier PCB on the center `77 × 52 mm` standoffs (`M3 × 10`), and the `DS3218`/`MG996R` servo on the right cradle with its output shaft facing `+X` (right).
    - Bolt `servo_horn_coupler.stl` onto your servo horn, **leave the horn off the servo spline for now**, and bolt `electronics_bay` to the rear of `base_tray` (`4 × M3 × 16`).
-4. **Side Guards & Antenna Arch:**
+4. **Side Guards & In-Line Antenna Deck:**
    - Bolt `side_guard_left` and `side_guard_right` to the base bosses (`M3 × 16`).
-   - Zip-tie the `WL-134` coil onto the top pad of `antenna_arch` (or wind ~55–65 turns of `26 AWG` magnet wire around the arch groove to match `~580 µH`), route the twisted lead down through the side groove with `antenna_clips`, and snap the arch legs firmly into the metal-free sockets on `base_tray`.
+   - Drop the stock `97 × 97 mm` `WL-134` coil into the underside recessed pocket of `antenna_arch` (or wind ~55–65 turns of `26 AWG` magnet wire around the underside perimeter groove to match `~580 µH`), snap the protective underside cover plate from `antenna_clips.stl` over the coil, route the twisted lead along the left side slot back to `electronics_bay`, and slide the deck tenons horizontally into the front sockets of `base_tray` until the printed lock barbs click.
 
 ---
 
@@ -77,7 +77,7 @@ Every `.stl` in `cad/stl/` is pre-oriented and verified `≤ 209.6 × 204.0 × 1
    - `cal open 2100` (adjust until lid opens ~85° cleanly)
 6. **Pair Your Dog's Microchip or Collar Tag:**
    - Hold the Learn button (`SW1` / panel button) for **3 seconds** until the Status LED blinks rapidly (`LEARN_WAIT`).
-   - Hold your dog's shoulder blades (or a 134.2 kHz collar disc) under the antenna arch. As soon as a valid tag decodes, the LED turns solid, the tag saves to EEPROM, and the lid opens!
+   - Hold your dog's collar/neck (or a 134.2 kHz collar disc) directly above the front antenna deck. As soon as a valid tag decodes, the LED turns solid, the tag saves to EEPROM, and the lid opens!
    - *(Hold button 10 seconds at any time to wipe all saved tags, or use `list` / `clear` in Serial Monitor.)*
 
 ---
