@@ -39,8 +39,14 @@ echo "Exporting JLCPCB Gerbers & Excellon Drill files..."
 
 (cd "$FAB_DIR/gerbers" && zip -q -r "$FAB_DIR/rfid_dog_lid_gerbers.zip" .)
 
-echo "Exporting Schematic & PCB SVG renders..."
+echo "Exporting Schematic & PCB renders..."
 "$KICAD_CLI" sch export svg -o "$RENDER_DIR" "$PCB_DIR/rfid_dog_lid.kicad_sch"
+mv -f "$RENDER_DIR/rfid_dog_lid.svg" "$RENDER_DIR/annotated_circuit_diagram.svg"
+"$KICAD_CLI" sch export pdf -o "$RENDER_DIR/annotated_circuit_diagram.pdf" "$PCB_DIR/rfid_dog_lid.kicad_sch"
+if command -v sips >/dev/null 2>&1; then
+  sips -s format png -Z 2400 "$RENDER_DIR/annotated_circuit_diagram.pdf" \
+    --out "$RENDER_DIR/annotated_circuit_diagram.png" >/dev/null
+fi
 "$KICAD_CLI" pcb export svg -o "$RENDER_DIR/pcb_top.svg" \
   --layers "F.Cu,F.SilkS,Edge.Cuts" --page-size-mode 2 "$PCB_DIR/rfid_dog_lid.kicad_pcb"
 "$KICAD_CLI" pcb export svg -o "$RENDER_DIR/pcb_bottom.svg" \
