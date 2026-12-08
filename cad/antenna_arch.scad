@@ -1,82 +1,104 @@
 include <common.scad>
 
-// 100% metal-free snap-fit RFID antenna arch and wire retainer clips.
-// Snaps into base_tray side sockets (x = +/-95, y = -65) with printed lock barbs.
-// Total flat print dimensions: 202 x 203 x 28 mm (fits <= 210 mm bed!).
+// 100% metal-free horizontal in-line RFID antenna arch/deck positioned directly
+// in front of the bowl rim (z = 78..88 mm), right beneath the dog's neck/collar.
+// Snaps horizontally into base_tray front sockets (x = +/-66, y = -118..-97) with
+// printed underside lock barbs and rests on two floor feet (z = 0).
+// Flat print dimensions (flipped upside-down): 188 x 133 x 88 mm (<= 210 mm).
 // Part selector: "ARCH", "CLIPS", or "ALL"
 part = "ALL";
 
-module arch_leg(sx = 1) {
+module arch_tenon() {
+  // 13.8 x 9.8 x 21 mm horizontal tenon sliding into base_tray front socket
   union() {
-    cube([9.8, 13.8, 26]);
-    // Printed snap-lock barb engaging the socket window
-    translate([sx > 0 ? 8.5 : -2.2, 4.0, 4.5])
-      cube([3.2, 5.8, 5.5]);
+    cube([13.8, 21.0, 9.8]);
+    // Printed snap-lock barb engaging the underside detent window
+    translate([3.4, 9.0, -2.5])
+      cube([7.0, 5.5, 3.0]);
   }
 }
 
 module antenna_arch() {
-  crown_z = 78;
+  // Coordinates in assembled position: deck top at z = 88 mm, feet down to z = 0
   difference() {
     union() {
-      // U-arch side pillars: outer span 202 mm (x = -101..+101)
-      for (sx = [-1, 1]) {
-        translate([sx * 95 - 6, 0, 0])
-          cube([12, 16, crown_z]);
-      }
-      // Top arched crown connecting x = -95 to +95 (top reaches z = 179 mm)
-      translate([0, 0, crown_z])
-        rotate([-90, 0, 0])
-          difference() {
-            cylinder(r = 101, h = 16);
-            translate([0, 0, -1]) cylinder(r = 87, h = 18);
-            translate([-110, 0, -1]) cube([220, 120, 18]);
+      // Rounded-front horizontal deck (y = -230..-118, x = -94..+94, z = 78..88)
+      translate([0, 0, 78])
+        linear_extrude(height = 10)
+          hull() {
+            translate([-94, -124]) square([188, 6]);
+            for (sx = [-1, 1]) {
+              translate([sx * 66, -202]) circle(r = 28);
+            }
           }
 
-      // Integrated top cradle pad (104 x 28 mm) to zip-tie/clip the stock 97x97 mm WL-134 coil
-      translate([-52, -6, crown_z + 94])
-        cube([104, 28, 8]);
-
-      // Bottom tenons matching base_tray sockets at x = +/-95 (total Z = -24..180 = 204 mm)
+      // Two sturdy front support feet extending down to table (z = 0)
       for (sx = [-1, 1]) {
-        translate([sx * 95 - 4.9, 1.1, -24])
-          arch_leg(sx);
+        // Tapered leg column
+        hull() {
+          translate([sx * 66 - 10, -206, 70]) cube([20, 22, 9]);
+          translate([sx * 66 - 13, -210, 0])  cube([26, 28, 4]);
+        }
+        // Fore-aft stiffening rib under deck
+        translate([sx * 66 - 3, -196, 62])
+          cube([6, 74, 17]);
+      }
+
+      // Rear horizontal snap tenons mating into base_tray at x = +/-66, z = 78..87.8
+      for (sx = [-1, 1]) {
+        translate([sx * 66 - 6.9, -118, 78.0])
+          arch_tenon();
       }
     }
 
-    // Continuous 4x4 mm perimeter wire groove for custom-wound ~580 uH loop
-    for (sx = [-1, 1]) {
-      translate([sx * 95 - 2, -1, 0])
-        cube([4, 5, crown_z + 1]);
-    }
-    translate([0, -1, crown_z])
-      rotate([-90, 0, 0])
+    // Underside recessed pocket (101 x 101 x 6 mm) for stock 97x97 mm WL-134 coil
+    // Located underneath the smooth wipe-clean top deck (z = 77..84, leaving 4 mm solid top)
+    translate([-50.5, -224.0, 77.0])
+      cube([101.0, 101.0, 7.0]);
+
+    // Continuous 4x4 mm underside perimeter groove for custom-wound ~580 uH loop
+    translate([0, 0, 77.0])
+      linear_extrude(height = 5.5)
         difference() {
-          cylinder(r = 96, h = 5);
-          translate([0, 0, -1]) cylinder(r = 92, h = 7);
-          translate([-110, 0, -1]) cube([220, 120, 9]);
+          hull() {
+            translate([-84, -125]) square([168, 4]);
+            for (sx = [-1, 1]) translate([sx * 62, -200]) circle(r = 22);
+          }
+          hull() {
+            translate([-80, -129]) square([160, 4]);
+            for (sx = [-1, 1]) translate([sx * 58, -196]) circle(r = 18);
+          }
         }
+
+    // Lead wire exit channel on left side (-X) heading back toward WL-134
+    translate([-86, -126, 77.0])
+      cube([10, 10, 5.5]);
   }
 }
 
 module antenna_clip() {
-  // Snap-in U-clip retaining coil wire in the 4 mm arch channel (print 4x)
-  difference() {
-    cube([16, 10, 8]);
-    translate([2, -1, 2])
-      cube([12, 12, 4.2]);
+  // Protective underside coil cover (100.2 x 100.2 x 2 mm) + 4 wire retainer clips
+  union() {
+    difference() {
+      cube([100.2, 100.2, 2.0]);
+      translate([50.1, 50.1, -1]) cylinder(d = 18, h = 4); // Finger pull / ventilation hole
+    }
+    for (i = [0 : 3]) {
+      translate([i * 22, 106, 0])
+        difference() {
+          cube([16, 10, 6]);
+          translate([2, -1, 2]) cube([12, 12, 3]);
+        }
+    }
   }
 }
 
 if (part == "ARCH") {
-  // Lay flat on XY bed for crisp support-free printing (202 x 204 x 28 mm)
-  rotate([90, 0, 0])
+  // Flip 180 deg around X so flat deck top + tenons print face-down on bed (0 supports!)
+  rotate([180, 0, 0])
     antenna_arch();
 } else if (part == "CLIPS") {
-  for (i = [0 : 3]) {
-    translate([i * 22, 0, 0])
-      antenna_clip();
-  }
+  antenna_clip();
 } else {
   antenna_arch();
 }

@@ -10,7 +10,7 @@ A cat-proof, RFID-gated dog food bowl cover sized for a medium-to-large dog bowl
    - **Recessed lip (`11 mm` tall):** The closed lid sits flush *inside* the base collar rim so cat paws cannot pry underneath the edge.
    - **Near-over-center 4-bar linkage:** At the closed position, the servo horn and push-rod align nearly straight through the servo shaft, transferring upward prying loads into the servo shaft bearing instead of back-driving the gears.
    - **Library/home 220 × 220 mm print bed ready:** All 14 `.stl` files fit strictly within `210 × 210 × 210 mm`.
-   - **Metal-free antenna arch:** Snap-fit arch uses printed barbs instead of steel screws so metal never detunes the 134.2 kHz magnetic field.
+   - **Metal-free in-line RFID antenna deck:** Horizontal front deck sits in line with the bowl rim right beneath your dog's neck/collar, supported by floor legs and printed snap-barbs (no overhead bar, no steel screws near the 134.2 kHz coil).
 2. **Low-Noise Carrier PCB (`pcb/`)**
    - `85 × 60 mm` 2-layer **100% through-hole** KiCad board with a solid bottom ground plane and a ready-to-order JLCPCB/PCBWay Gerber zip (`pcb/fab/rfid_dog_lid_gerbers.zip`).
    - Includes a `100 µH + 470 µF + 100 nF` **LC pi-filter** for the WL-134, a `1000 µF` servo bulk capacitor, and a **3-pin `J_PWR` jumper** supporting both simple **5V direct** and ultra-quiet **9V linear-regulated** (`LM1084IT-5.0`) operation.

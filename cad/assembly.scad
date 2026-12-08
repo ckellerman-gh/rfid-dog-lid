@@ -67,7 +67,7 @@ translate([px, py, pz])
     rotate([0, 0, -rod_ang])
       color("Crimson") linkage_arm();
 
-// 7. Metal-Free Antenna Arch
-translate([0, -72, 96 + exp_z])
+// 7. Metal-Free In-Line Front RFID Antenna Deck
+translate([0, -exploded * 35, 0])
   color("MediumSeaGreen")
     antenna_arch();

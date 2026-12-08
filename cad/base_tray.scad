@@ -23,14 +23,14 @@ module base_solid_full() {
         }
       }
 
-      // Left & right side mounting bosses for side guards & antenna arch sockets
+      // Left & right side mounting bosses for side guards & front horizontal arch sockets
       for (sx = [-1, 1]) {
         // Side guard bolted bosses
         translate([sx * 114 - (sx > 0 ? 0 : 7), -18, 52])
           cube([7, 72, 34]);
-        // Metal-free antenna arch socket boss at x = +/-95, y = -66 (arch span 202 mm <= 210)
-        translate([sx * 95 - 8, -74, 58])
-          cube([16, 18, 38]);
+        // Metal-free horizontal front antenna arch socket boss at x = +/-66, y = -118..-88
+        translate([sx * 66 - 10, -118, 70])
+          cube([20, 30, 22]);
       }
 
       // Bottom seam bolting lugs along x = 0 and y = 0 for rigid 4-quadrant assembly
@@ -90,13 +90,13 @@ module base_solid_full() {
           m3_nut_trap(h = 3.5);
     }
 
-    // Metal-free vertical rectangular snap sockets for antenna arch legs (10.4 x 14.4 mm)
+    // Metal-free horizontal rectangular snap sockets for in-line front antenna deck (14.4 x 10.4 mm)
     for (sx = [-1, 1]) {
-      translate([sx * 95 - 5.2, -72.2, 64])
-        cube([10.4, 14.4, 34]);
-      // Side detent window for printed snap-barb lock
-      translate([sx * 95 + (sx > 0 ? 3.5 : -13.5), -68.0, 70])
-        cube([10, 6.0, 6.0]);
+      translate([sx * 66 - 7.2, -119, 77.7])
+        cube([14.4, 23, 10.4]);
+      // Underside detent window for printed snap-barb lock
+      translate([sx * 66 - 4.0, -110, 69])
+        cube([8.0, 7.0, 10.0]);
     }
 
     // Optional front IR break-beam sensor bores (5.2 mm) + underside wire slot
