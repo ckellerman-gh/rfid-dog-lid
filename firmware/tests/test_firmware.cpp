@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstring>
 #include "fdx_b_parser.h"
+#include "rdm6300_parser.h"
 #include "feeder_fsm.h"
 #include "tag_store.h"
 
@@ -37,7 +38,8 @@ void buildFrame(uint16_t country, uint64_t id, bool animal, uint8_t out[30]) {
   out[28] = static_cast<uint8_t>(~xsum);
 }
 
-bool feedFrame(FdxBParser& p, const uint8_t* bytes, size_t n, RfidTag& tag) {
+template <typename Parser>
+bool feedFrame(Parser& p, const uint8_t* bytes, size_t n, RfidTag& tag) {
   bool got = false;
   for (size_t i = 0; i < n; ++i) {
     if (p.feed(bytes[i], tag)) got = true;
@@ -92,6 +94,43 @@ void testFdxBParser() {
   badHex[27] = x;
   badHex[28] = static_cast<uint8_t>(~x);
   assert(!feedFrame(parser, badHex, 30, tag));
+}
+
+void testRdm6300Parser() {
+  Rdm6300Parser parser;
+  RfidTag tag{};
+
+  // Valid 14-byte RDM6300 frame: payload "62E3086CED", XOR = 0x62^0xE3^0x08^0x6C^0xED = 0x08
+  const uint8_t valid[] = {
+      0x02, '6', '2', 'E', '3', '0', '8', '6', 'C', 'E', 'D', '0', '8', 0x03};
+  assert(feedFrame(parser, valid, sizeof(valid), tag));
+  assert(tag.country == 0);
+  assert(tag.id == 0x62E3086CEDULL);
+  assert(tag.animal == true);
+
+  // Recover cleanly after leading garbage bytes
+  const uint8_t garbage[] = {0xAA, 0x03, 'Z'};
+  assert(!feedFrame(parser, garbage, sizeof(garbage), tag));
+  assert(feedFrame(parser, valid, sizeof(valid), tag));
+  assert(tag.id == 0x62E3086CEDULL);
+
+  // Bad XOR checksum rejected
+  uint8_t badXor[14];
+  std::memcpy(badXor, valid, 14);
+  badXor[12] = '9';
+  assert(!feedFrame(parser, badXor, 14, tag));
+
+  // Missing ETX rejected
+  uint8_t badEtx[14];
+  std::memcpy(badEtx, valid, 14);
+  badEtx[13] = 0x00;
+  assert(!feedFrame(parser, badEtx, 14, tag));
+
+  // Non-hex character rejected
+  uint8_t badHex[14];
+  std::memcpy(badHex, valid, 14);
+  badHex[4] = 'G';
+  assert(!feedFrame(parser, badHex, 14, tag));
 }
 
 void testTagStore() {
@@ -193,6 +232,7 @@ void testFeederFsm() {
 
 int main() {
   testFdxBParser();
+  testRdm6300Parser();
   testTagStore();
   testFeederFsm();
   std::printf("All firmware unit tests passed.\n");

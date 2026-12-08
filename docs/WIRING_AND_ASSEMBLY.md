@@ -41,7 +41,7 @@ Every `.stl` in `cad/stl/` is pre-oriented and verified `≤ 209.6 × 204.0 × 1
 
 | PCB Header | Connects To |
 | :--- | :--- |
-| **`J_RFID` (1..4)** | `1: +V_RFID` → WL-134 `+5V/+9V` • `2: D5` → WL-134 `RST` • `3: RFID_TX` → WL-134 `TX` • `4: GND` → WL-134 `GND` |
+| **`J_RFID` (1..4)** | **RDM6300 (125 kHz, 5V Mode A):** `1: +V_RFID (5V)` → `P1.5 (+5V)` • `2: D5` → *NC* • `3: RFID_TX` → `P1.1 (TX)` • `4: GND` → `P1.4 (GND)` *(If using WL-134, connect `D5` to `RST`.)* |
 | **`J_SERVO` (1..3)** | Standard 3-pin servo plug: `1: GND` (Brown/Black) • `2: +5V` (Red) • `3: PWM` (Orange/Yellow) |
 | **`J_BTN` (1..2)** | Optional rear-panel Learn/Manual-Open button (wired in parallel with onboard `SW1`) |
 | **`J_LED` (1..2)** | Optional rear-panel 5 mm Status LED (wired in parallel with onboard `D2`) |
