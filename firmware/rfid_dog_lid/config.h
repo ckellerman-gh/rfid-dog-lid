@@ -29,6 +29,11 @@ constexpr uint32_t BTN_DEBOUNCE_MS   = 35;
 constexpr uint32_t BTN_LEARN_HOLD_MS = 3000;   // Hold 3s to enter Learn mode
 constexpr uint32_t BTN_CLEAR_HOLD_MS = 10000;  // Hold 10s to erase all saved tags
 
+// RFID reader protocol selection:
+//   1 = RDM6300 (125 kHz EM4100 collar tags, 14-byte 9600 8N1) [default]
+//   0 = WL-134  (134.2 kHz FDX-B microchips, 30-byte 9600 8N2)
+#define RFID_PROTOCOL_RDM6300 1
+
 // Set to true if an optional 5V IR break-beam safety sensor is plugged into J_IR
 constexpr bool ENABLE_IR_SAFETY = false;
 

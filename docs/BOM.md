@@ -22,9 +22,9 @@ No single store carries custom PCBs, specialized 134.2 kHz RFID readers, hobby R
 | :---: | :--- | :--- | :--- |
 | 5 | **Custom Carrier PCB** | Upload `pcb/fab/rfid_dog_lid_gerbers.zip` (2-layer, `85 × 60 mm`) | [JLCPCB](https://jlcpcb.com/) or [PCBWay](https://www.pcbway.com/) |
 | 1 | **Arduino Nano V3** | 5V / 16 MHz ATmega328P (with headers). *Check CH340 driver if buying a clone.* | [DigiKey (`A000005`, official)](https://www.digikey.com/en/products/detail/arduino/A000005/2638580) or [Amazon Search (`Arduino Nano V3`)](https://www.amazon.com/s?k=Arduino+Nano+V3+ATmega328P) |
-| 1 | **WL-134 / WL-134A RFID Module** | 134.2 kHz ISO 11784/11785 **FDX-B** reader **with included `~97 × 97 mm` wire coil** | [AliExpress Search (`WL-134 134.2kHz RFID`)](https://www.aliexpress.com/w/wholesale-WL%25252d134-134.2kHz-RFID.html), [eBay Search (`WL-134 134.2kHz`)](https://www.ebay.com/sch/i.html?_nkw=WL-134+134.2kHz+RFID), or [Amazon Search (`134.2kHz RFID module`)](https://www.amazon.com/s?k=134.2kHz+FDX-B+RFID+reader+module) |
+| 1 | **RDM6300 125 kHz RFID Module + Collar Tags** | `RDM6300` UART reader (`38.5 × 19 mm`, 5V) + included `125 kHz` wire coil + `125 kHz EM4100` collar keyfob/disc tags | [Amazon Search (`RDM6300 125kHz RFID`)](https://www.amazon.com/s?k=RDM6300+125kHz+RFID+module) & [Amazon Search (`125kHz EM4100 RFID tag`)](https://www.amazon.com/s?k=125kHz+EM4100+RFID+keyfob+tag) |
 | 1 | **DS3218 20kg 180° Servo** | Metal-gear standard size (`MG996R` also fits). **Must be 180°** (not 270°/360°), include **25T horn**. | [Amazon Search (`DS3218 20kg 180 servo`)](https://www.amazon.com/s?k=DS3218+20kg+180+servo) |
-| 1 | **5V 3A DC Wall Adapter** | `5.5 × 2.1 mm` center-positive (Mode A `5V-DIRECT`, included in `digikey_bom.csv`) | [DigiKey (`WSU050-3000`)](https://www.digikey.com/en/products/detail/triad-magnetics/WSU050-3000/4877772) |
+| 1 | **5V 3A DC Wall Adapter** | `5.5 × 2.1 mm` center-positive (Mode A `5V-DIRECT`, included in `digikey_bom.csv`) | [DigiKey (`WSU050-3000`)](https://www.digikey.com/en/products/detail/triad-magnetics/WSU050-3000/4877772) or [Amazon Search (`5V 3A 5.5x2.1mm`)](https://www.amazon.com/s?k=5V+3A+5.5x2.1mm+power+adapter) |
 
 ---
 

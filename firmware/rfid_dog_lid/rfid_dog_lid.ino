@@ -3,12 +3,17 @@
 #include <string.h>
 #include "config.h"
 #include "fdx_b_parser.h"
+#include "rdm6300_parser.h"
 #include "feeder_fsm.h"
 #include "servo_hw.h"
 #include "tag_store.h"
 
 SoftwareSerial rfidSerial(PIN_RFID_RX, PIN_RFID_TX_UNUSED);
+#if RFID_PROTOCOL_RDM6300
+Rdm6300Parser parser;
+#else
 FdxBParser parser;
+#endif
 TagStore store;
 ServoHw servo;
 FeederFsm fsm;

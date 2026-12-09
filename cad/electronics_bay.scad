@@ -33,11 +33,14 @@ module electronics_bay() {
           standoff_m3(h = 10, od = 7.5);
       }
 
-      // 4 x M3 standoffs for WL-134 RFID board (far left, 29x29 mm hole pitch)
-      for (sx = [-1, 1], sy = [-1, 1]) {
-        translate([wl134_cx + sx * (wl134_hole_dx / 2), wl134_cy + sy * (wl134_hole_dy / 2), bay_wall])
-          standoff_m3(h = 10, od = 6.5);
-      }
+      // Snap-in cradle on far left for RDM6300 125 kHz RFID module (38.5 x 19 mm)
+      // Raised 6 mm on side ledges so underside header pins clear the floor
+      translate([wl134_cx - 12.0, wl134_cy - 21.5, bay_wall])
+        difference() {
+          cube([24.0, 43.0, 12.0]);
+          translate([2.2, 2.0, 6.0]) cube([19.6, 39.0, 7.0]);   // 19.6 x 39.0 mm PCB pocket
+          translate([5.0, 4.0, -0.5]) cube([14.0, 35.0, 7.5]); // Solder pin clearance
+        }
 
       // 4 corner screw bosses at top rim for electronics_cover
       for (cx = [bay_x_min + 7, bay_x_max - 7], cy = [rear_flat_y + 7, rear_flat_y + bay_d - 7]) {
