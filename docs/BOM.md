@@ -63,11 +63,11 @@ Every part below matches the exact lead pitch and KiCad footprint on `rfid_dog_l
 | 1 | **30 mm 134.2 kHz FDX-B Collar Disc Tag** | Recommended backup if implanted microchip range is short from the front deck | [Amazon Search (`134.2 kHz FDX-B 30mm tag`)](https://www.amazon.com/s?k=134.2+kHz+FDX-B+RFID+30mm+tag) or [AliExpress Search](https://www.aliexpress.com/w/wholesale-134.2khz-fdx-b-30mm-tag.html) |
 | 1 | **5V IR Break-Beam Sensor (`5 mm`)** | Optional snout anti-pinch safety on `J_IR` (`ENABLE_IR_SAFETY = true`) | [Adafruit Product 2168](https://www.adafruit.com/product/2168) or [DigiKey Search `2168`](https://www.digikey.com/en/products/result?keywords=1528-1479-ND) |
 | 1 | **4-Pin Female-to-Female Dupont Wires** | Connects `J_RFID` on PCB to `WL-134` (+ 2 wires to extend coil to front deck) | [Amazon Search (`female to female dupont jumper wire`)](https://www.amazon.com/s?k=female+to+female+dupont+jumper+wire) |
-| 1 | **M3 Screw + Hex/Nyloc Nut Kit** | Needs `8× M3×10`, `12× M3×16`, `2× M3×25`, `16× M3 nuts` (nyloc recommended) | [Amazon Search (`M3 screw and nyloc nut assortment`)](https://www.amazon.com/s?k=M3+screw+and+nyloc+nut+assortment+kit) |
+| 1 | **M3 Screw + Hex/Nyloc Nut Kit** | Needs `8× M3×10`, `14× M3×16`, `2× M3×25`, `16× M3` nuts (`12` hex + `4` nyloc; 8 fewer bolts & 8 fewer nuts than the old split design!) | [Amazon Search (`M3 screw and nyloc nut assortment`)](https://www.amazon.com/s?k=M3+screw+and+nyloc+nut+assortment+kit) |
 | 1 | **9V 2A–3A Linear Wall Adapter** *(Mode B)* | Only needed if using Mode B (`J_PWR` 2–3 + `LM1084IT-5.0`) for maximum range | [DigiKey Search (`9V 2A 2.1mm adapter`)](https://www.digikey.com/en/products/result?keywords=9V+2A+2.1mm+power+adapter) |
 
 ---
 
 ## 4. Bowl & 3D Printing Notes
 - **Food Bowl:** Sized for your **203 mm top OD × 165 mm base OD × 80 mm tall** ceramic or melamine/plastic bowl. *(Do not use a stainless-steel bowl—metal near the antenna detunes the 134.2 kHz field.)*
-- **3D Printing Filament:** ~350–450 g of **PLA** or **PETG** (taken to your library/home `220 × 220 mm` printer using `cad/stl/*.stl`).
+- **3D Printing Filament:** ~350–450 g of **PLA** or **PETG** printed in **4 plates** with **0% supports** on a **Bambu Lab P1S** (`256 × 256 mm`) using `cad/stl_plates/*.stl` (individual parts in `cad/stl/`).
