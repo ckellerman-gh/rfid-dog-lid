@@ -1,6 +1,6 @@
-// Central parametric dimensions for the 134.2 kHz RFID Dog Food Lid (units: mm)
-// Every STL part derives from these parameters and fits strictly within 210x210x210 mm
-// (standard 220x220 mm print bed).
+// Central parametric dimensions for the 134.2 kHz / 125 kHz RFID Dog Food Lid (units: mm)
+// Redesigned for Bambu Lab P1S (256x256x256 mm build volume, 0% supports).
+// Monolithic base_tray (245x234 mm) and lid (209.6x230.3 mm) eliminate split seams.
 
 $fn = 72;
 
@@ -72,9 +72,18 @@ wl134_hole_dy     = 29.0;
 wl134_cx          = -86.0;
 wl134_cy          = 152.0;
 
-// --- Fasteners & Print Clearances ---
-tol               = 0.25;
+// --- Side Guard Bosses & Bambu Lab P1S Bed ---
+side_boss_x       = 115.5;  // Inner face tucked inside r=116 cylinder
+side_boss_t       = 7.0;    // Outer face at x = +/-122.5 (total base width = 245.0 mm)
+p1s_bed           = 256.0;
+
+// --- Fasteners & Bambu Lab P1S Print Clearances (per side) ---
+tol_press         = 0.15;   // Press/friction fit (coil cover plate, M3 nut flats)
+tol_slide         = 0.20;   // Snug sliding structural fit (antenna tenons, electronics cover)
+tol_clearance     = 0.40;   // Free-moving hinge/clevis fit
+tol               = tol_slide; // Backward-compatible alias
 m3_hole_d         = 3.4;
 m3_tap_d          = 2.9;
-m3_nut_af         = 5.8;
+m3_nut_af         = 5.8;    // Across flats (5.5 mm nominal + 0.15 mm/side)
 m3_nut_h          = 2.6;
+m3_nut_slot_h     = 3.0;    // Slide-in M3 hex nut channel thickness

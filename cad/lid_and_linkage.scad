@@ -1,10 +1,18 @@
 include <common.scad>
 
-// Cat-resistant recessed lid (split front/rear for <= 210 mm print bed),
-// angled side guards, 4-bar push-rod linkage arm, and servo horn coupler.
-// Part selector: "LID_FRONT", "LID_REAR", "SIDE_L", "SIDE_R", "LINK", "HORN", or "ALL"
+// Monolithic cat-resistant recessed lid for Bambu Lab P1S (209.6 x 230.3 x 39.0 mm),
+// angled side guards (exported flat at Z=0), 4-bar push-rod linkage arm, and servo horn coupler.
+// 0% supports: <= 45-deg polygonal hinge & crank arms with teardrop pin bores.
+// Part selector: "LID", "SIDE_L", "SIDE_R", "LINK", "HORN", or "ALL"
 part = "ALL";
 lid_open_deg = 0; // Set 0..85 in assembly.scad to inspect open travel
+
+// Extrude a 2D (Y, Z) polygon centered along X with thickness w
+module extrude_yz_centered(pts, w) {
+  rotate([90, 0, 90])
+    linear_extrude(height = w, center = true)
+      polygon(pts);
+}
 
 module lid_full_local() {
   // Defined with lid closed bottom at z = 0, hinge center at (y = hinge_y, z = hinge_z - lid_z0)
@@ -22,83 +30,53 @@ module lid_full_local() {
           cylinder(r = lid_r - 5.0, h = lid_thick + lid_rib_h + 2);
       }
 
-      // Cross stiffening ribs on top
+      // Continuous cross stiffening ribs on top (no split seam needed on P1S!)
       translate([-lid_r + 2, -2.5, lid_thick])
         cube([2 * lid_r - 4, 5.0, lid_rib_h]);
       translate([-2.5, -lid_r + 2, lid_thick])
         cube([5.0, 2 * lid_r - 4, lid_rib_h]);
 
-      // Overlapping seam flange along y = 0 for bolted front/rear joint
-      translate([-90, -8, lid_thick])
-        cube([180, 16, 3.0]);
-
-      // Two rear hinge arms extending to hinge_y (112) at x = +/-36
+      // Two support-free rear hinge arms at x = +/-36 (underside slope = 42.4 deg from vertical)
       for (sx = [-1, 1]) {
-        hull() {
-          translate([sx * hinge_x - 5.5, 94, 0])
-            cube([11.0, 10, lid_thick + lid_rib_h]);
-          translate([sx * hinge_x - 5.5, hinge_y, hz])
-            rotate([0, 90, 0])
-              cylinder(d = 12, h = 11.0);
-        }
+        translate([sx * hinge_x, 0, 0])
+          extrude_yz_centered([
+            [ 92.0,  0.0],
+            [107.5,  0.0],
+            [118.0, 11.5],
+            [118.0, 14.0],
+            [114.5, 17.5],
+            [109.5, 17.5],
+            [ 92.0,  8.5]
+          ], 11.0);
       }
 
-      // Push-rod linkage crank arm at x = +62 (pin at dy = +8, dz = +22 from hinge)
-      hull() {
-        translate([linkage_x - 3.5, 94, 0])
-          cube([7.0, 10, lid_thick + lid_rib_h]);
-        translate([linkage_x - 3.5, hinge_y + lid_crank_dy, hz + lid_crank_dz])
-          rotate([0, 90, 0])
-            cylinder(d = 11, h = 7.0);
-      }
+      // Support-free push-rod linkage crank arm at x = +62 (underside slope = 41.4 deg from vertical)
+      // Anchored inside the lid rim at y = 78 (< 84.5)
+      translate([linkage_x, 0, 0])
+        extrude_yz_centered([
+          [ 78.0,  0.0],
+          [ 98.0,  0.0],
+          [125.5, 31.2],
+          [125.5, 35.8],
+          [122.3, 39.0],
+          [117.7, 39.0],
+          [ 78.0,  8.5]
+        ], 7.0);
     }
 
-    // M3 hinge pin holes
+    // M3 hinge pin teardrop bores (45-deg peak pointing +Z)
     for (sx = [-1, 1]) {
       translate([sx * hinge_x, hinge_y, hz])
-        rotate([0, 90, 0])
-          cylinder(d = m3_hole_d, h = 20, center = true);
+        teardrop_x(m3_hole_d, 20);
     }
 
-    // M3 crank clevis pin hole
+    // M3 crank clevis pin teardrop bore
     translate([linkage_x, hinge_y + lid_crank_dy, hz + lid_crank_dz])
-      rotate([0, 90, 0])
-        cylinder(d = m3_hole_d, h = 16, center = true);
-
-    // 4 x M3 seam bolts along y = 0
-    for (bx = [-72, -32, 32, 72]) {
-      translate([bx, 0, 3])
-        cylinder(d = m3_hole_d, h = 14, center = true);
-    }
+      teardrop_x(m3_hole_d, 16);
   }
 }
 
-module lid_front_part() {
-  difference() {
-    lid_full_local();
-    // Keep y <= +8 (overlapping seam flange is y = -8..+8); cut y > 8 on lid_front?
-    // Clean split: lid_front owns plate y <= -0.15 plus seam tab y = -8..+8? No,
-    // let lid_front own plate y <= 0 AND overlap strip above lid_rear (z > 3) from y = 0..8,
-    // while lid_rear owns plate y >= 0 AND leaves z = 3..6 clear in y = 0..8!
-    translate([-120, 0.15, -1])
-      cube([240, 140, 4.15]);
-    translate([-120, 8.15, 2.9])
-      cube([240, 140, 50]);
-  }
-}
-
-module lid_rear_part() {
-  difference() {
-    lid_full_local();
-    translate([-120, -140, -1])
-      cube([240, 140 - 0.15, 50]);
-    // Pocket for lid_front's overlap tongue (y = 0..8.15, z > 3.0)
-    translate([-95, -1, 3.0 - 0.1])
-      cube([190, 9.3, 6.0]);
-  }
-}
-
-// Angled side guard panel bolting to base_tray side bosses (x = +/-117.5)
+// Angled side guard panel bolting to base_tray side bosses (x = +/-122.5)
 module side_guard(sx = 1) {
   difference() {
     hull() {
@@ -111,6 +89,15 @@ module side_guard(sx = 1) {
           cylinder(d = m3_hole_d, h = 20, center = true);
     }
   }
+}
+
+// Side guard pre-oriented flat on Z=0 for 0%-support printing (90 x 125 x 5.5 mm)
+module side_guard_flat(sx = 1) {
+  translate([90, 0, 0])
+    rotate([0, 0, 90])
+      translate([177, 16, 0])
+        rotate([0, -90, 0])
+          side_guard(sx);
 }
 
 // Rigid 49.5 mm center-to-center push-rod linkage arm
@@ -134,7 +121,7 @@ module servo_horn_coupler() {
       translate([servo_arm_r, 0, 0])
         cylinder(d = 11, h = 5.5);
     }
-    // Center spline screw clearance + two M2.5 horn tie-down holes at r = 7 & 11 mm
+    // Center spline screw clearance + M2.5 horn tie-down hole
     translate([0, 0, -1]) cylinder(d = 4.0, h = 8);
     translate([7.5, 0, -1]) cylinder(d = 2.6, h = 8);
     // M3 clevis pin hole at exact r = 16 mm
@@ -142,14 +129,12 @@ module servo_horn_coupler() {
   }
 }
 
-if (part == "LID_FRONT") {
-  lid_front_part();
-} else if (part == "LID_REAR") {
-  lid_rear_part();
+if (part == "LID") {
+  lid_full_local();
 } else if (part == "SIDE_L") {
-  side_guard(-1);
+  side_guard_flat(-1);
 } else if (part == "SIDE_R") {
-  side_guard(1);
+  side_guard_flat(1);
 } else if (part == "LINK") {
   linkage_arm();
 } else if (part == "HORN") {
@@ -158,10 +143,8 @@ if (part == "LID_FRONT") {
   // Position lid with open angle around hinge (y = hinge_y, z = hinge_z)
   translate([0, hinge_y, hinge_z])
     rotate([-lid_open_deg, 0, 0])
-      translate([0, -hinge_y, -(hinge_z - lid_z0)]) {
-        lid_front_part();
-        lid_rear_part();
-      }
-  translate([-123.0, 0, 0]) side_guard(-1);
-  translate([117.5, 0, 0]) side_guard(1);
+      translate([0, -hinge_y, -(hinge_z - lid_z0)])
+        lid_full_local();
+  translate([-(side_boss_x + side_boss_t + 5.5), 0, 0]) side_guard(-1);
+  translate([ (side_boss_x + side_boss_t), 0, 0])       side_guard(1);
 }

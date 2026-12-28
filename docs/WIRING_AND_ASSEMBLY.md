@@ -1,24 +1,34 @@
 # 3D Printing, PCB Assembly & Calibration Guide
 
-## 1. 3D Printing Instructions (220 × 220 mm Bed)
+## 1. 3D Printing Instructions — Bambu Lab P1S (`256 × 256 mm`, 4 Plates, 0% Supports)
 
-Every `.stl` in `cad/stl/` is pre-oriented and verified `≤ 209.6 × 204.0 × 125.0 mm`, so a library or home `220 × 220 mm` printer (Ender 3, Prusa MK4, Bambu A1/P1/X1) can print every piece flat without scaling.
+Every part is pre-oriented flat on `Z = 0` and redesigned with **≤ 45° overhangs** (gussets, peaked sockets, open slide-in M3 nut slots, teardrop horizontal bores, flat rabbeted electronics cover, gabled crank hood, and side-oriented wire clips) so **all 4 plates print with zero supports**.
 
-| Setting | Recommendation |
+| Setting | Bambu Studio Recommendation |
 | :--- | :--- |
-| **Material** | **PETG** (preferred for toughness & wipe-downs) or **PLA** |
-| **Layer Height** | `0.20 mm` |
-| **Walls / Perimeters** | `3` walls (gives strong M3 screw bosses and hinge knuckles) |
-| **Infill** | `20%` Gyroid or Grid (`40%` for `linkage_arm.stl` and `servo_horn_coupler.stl`) |
-| **Supports** | **None** for `lid_front`, `antenna_arch`, `antenna_clips`, `linkage_arm`, `servo_horn_coupler`, `side_guards`, `electronics_cover`. Use **touching buildplate only** on `base_*` (for side nut traps) and `lid_rear` (for hinge knuckles). |
+| **Material** | **PETG** (preferred for toughness & wipe-downs) or **PLA** (~350–450 g total) |
+| **Layer Height** | `0.20 mm` (Standard) |
+| **Walls / Perimeters** | `3` walls (`4` walls optional for `linkage_arm` & `servo_horn_coupler`) |
+| **Infill** | `20%` Gyroid (`40%` per-object on `linkage_arm` and `servo_horn_coupler`) |
+| **Supports** | **Disabled (0%)** across all 4 plates |
+| **Brim** | Optional outer brim only if PETG corners lift on `base_tray` / `electronics_bay` |
 
-**Print Checklist (14 files):**
-- `base_front_left.stl`, `base_front_right.stl`, `base_rear_left.stl`, `base_rear_right.stl`
-- `electronics_bay.stl`, `electronics_cover.stl`
-- `lid_front.stl`, `lid_rear.stl`
-- `side_guard_left.stl`, `side_guard_right.stl`
-- `linkage_arm.stl`, `servo_horn_coupler.stl`
-- `antenna_arch.stl`, `antenna_clips.stl`
+### Fit & Clearance Tolerances (Tuned for Bambu Lab P1S)
+
+| Fit Type | Per-Side | Where Used |
+| :--- | :---: | :--- |
+| **Press / Friction** | `0.15 mm` | `coil_cover` into underside coil pocket (`100.7` in `101.0 mm`), M3 nut flats (`5.8` for `5.5 mm` nut) |
+| **Snug Slide** | `0.20 mm` | `antenna_arch` tenons (`14.0 × 10.0`) into `base_tray` sockets (`14.4 × 10.4`), `electronics_cover` inside U-rabbet rim |
+| **Free Hinge / Clevis** | `0.40 mm` | `lid` hinge knuckles (`11.0 mm`) inside `base_tray` clevis gap (`11.8 mm`) |
+
+### 4-Plate Print Schedule (`cad/stl_plates/`)
+
+1. **Plate 1 (`plate_1_base.stl`):** Monolithic `base_tray.stl` (`245.0 × 234.0 × 103.5 mm`) — `20%` Gyroid, `0%` supports
+2. **Plate 2 (`plate_2_lid_and_linkage.stl`):** Monolithic `lid.stl` + `linkage_arm.stl` + `servo_horn_coupler.stl` — set `40%` per-object infill on the two small linkage parts, `0%` supports
+3. **Plate 3 (`plate_3_bay_guards_clips.stl`):** `electronics_bay.stl` + `side_guard_left.stl` + `side_guard_right.stl` (nested flat head-to-toe) + `antenna_clips.stl` (coil cover + 4 side-oriented wire clips) — `20%` Gyroid, `0%` supports
+4. **Plate 4 (`plate_4_arch_and_cover.stl`):** `antenna_arch.stl` (pre-flipped face-down) + `electronics_cover.stl` (flat bottom) — `20%` Gyroid, `0%` supports
+
+*(Individual files for single-part reprints are in `cad/stl/` — 10 STLs total.)*
 
 ---
 
@@ -53,14 +63,15 @@ Every `.stl` in `cad/stl/` is pre-oriented and verified `≤ 209.6 × 204.0 × 1
 
 ## 4. Mechanical Assembly
 
-1. **Base Tray:** Join the 4 `base_*` quadrants using `M3 × 16` screws and nuts through the bottom seam lugs.
-2. **Lid & Hinges:** Join `lid_front` and `lid_rear` along the lap seam using `4 × M3 × 10` screws/nuts. Mount the lid to the rear hinge towers with `2 × M3 × 25` bolts and nyloc nuts (snug, not tight—lid must swing effortlessly by hand).
+1. **Base Tray:** Print is monolithic—no quadrant bolts needed! Slide 4 × M3 hex nuts into the open side-entry slots along the rear block (`electronics_bay` mounts) and 4 × M3 hex nuts into the front/rear open slots on each side-guard boss (flat nut edge down).
+2. **Lid & Hinges:** Print is monolithic—no seam bolts needed! Mount `lid` to the rear hinge towers with `2 × M3 × 25` bolts and nyloc nuts (snug, not tight—lid must swing effortlessly by hand).
 3. **Electronics Bay & Servo:**
-   - Mount the `WL-134` on the far-left standoffs (`M3 × 10`), the carrier PCB on the center `77 × 52 mm` standoffs (`M3 × 10`), and the `DS3218`/`MG996R` servo on the right cradle with its output shaft facing `+X` (right).
+   - Mount the RFID module on the far-left cradle, the carrier PCB on the center `77 × 52 mm` standoffs (`M3 × 10`), and the `DS3218`/`MG996R` servo on the right cradle with its output shaft facing `+X` (right).
    - Bolt `servo_horn_coupler.stl` onto your servo horn, **leave the horn off the servo spline for now**, and bolt `electronics_bay` to the rear of `base_tray` (`4 × M3 × 16`).
+   - Drop the flat `electronics_cover.stl` straight down into the bay's upright U-shaped rabbet rim and secure with `4 × M3 × 10` screws into the 4 corner bosses.
 4. **Side Guards & In-Line Antenna Deck:**
-   - Bolt `side_guard_left` and `side_guard_right` to the base bosses (`M3 × 16`).
-   - Drop the stock `97 × 97 mm` `WL-134` coil into the underside recessed pocket of `antenna_arch` (or wind ~55–65 turns of `26 AWG` magnet wire around the underside perimeter groove to match `~580 µH`), snap the protective underside cover plate from `antenna_clips.stl` over the coil, route the twisted lead along the left side slot back to `electronics_bay`, and slide the deck tenons horizontally into the front sockets of `base_tray` until the printed lock barbs click.
+   - Bolt `side_guard_left` and `side_guard_right` to the base bosses (`8 × M3 × 16` into the slide-in nut slots).
+   - Drop the antenna coil into the underside recessed pocket of `antenna_arch` (or wind ~55–65 turns of `26 AWG` magnet wire around the underside perimeter groove to match `~580 µH`), press-fit the `100.7 × 100.7 mm` protective underside cover plate from `antenna_clips.stl` over the coil, route the twisted lead through the top-open left-side U-slot of `electronics_bay`, and slide the 45°-chamfered tenons horizontally into the front peaked sockets of `base_tray` until the snap barbs click.
 
 ---
 
